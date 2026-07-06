@@ -15,7 +15,7 @@ class Signboard(ImageDataset):
 
     def __init__(self, root=r"datasets", **kwargs):
         root = os.path.abspath(root)  # 确保使用你指定的路径
-        self.dataset_dir = r"/data/huilin/data/isds/reid_data/reid_data"
+        self.dataset_dir = r"E:\data\202502_signboard\data_annotation\id_data\select_data\reid_data"
         self.data_dir = self.dataset_dir
 
         train_dir = os.path.join(self.dataset_dir, 'bounding_box_train')

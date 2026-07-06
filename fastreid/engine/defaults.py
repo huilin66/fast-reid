@@ -42,7 +42,7 @@ def default_argument_parser():
         argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(description="fastreid Training")
-    parser.add_argument("--config-file", default="/data/huilin/projects/fast-reid/configs/signboard/bagtricks_R50.yml", metavar="FILE", help="path to config file")
+    parser.add_argument("--config-file", default=r"E:\repository\fast-reid\configs\signboard\bagtricks_R50.yml", metavar="FILE", help="path to config file")
     parser.add_argument(
         "--resume",
         action="store_true",

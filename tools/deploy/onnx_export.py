@@ -4,10 +4,10 @@
 @contact: sherlockliao01@gmail.com
 """
 
-import logging
-import os
 import argparse
 import io
+import logging
+import os
 import sys
 
 import onnx
@@ -16,12 +16,12 @@ import torch
 from onnxsim import simplify
 from torch.onnx import OperatorExportTypes
 
-sys.path.append('.')
+sys.path.append(".")
 
 from fastreid.config import get_cfg
 from fastreid.modeling.meta_arch import build_model
-from fastreid.utils.file_io import PathManager
 from fastreid.utils.checkpoint import Checkpointer
+from fastreid.utils.file_io import PathManager
 from fastreid.utils.logger import setup_logger
 
 # import some modules added in project like this below
@@ -45,24 +45,20 @@ def get_parser():
 
     parser.add_argument(
         "--config-file",
-        metavar="FILE",
+        default=r"E:\repository\fast-reid\configs\MSMT17\sbs_R101-ibn.yml",
         help="path to config file",
     )
     parser.add_argument(
-        "--name",
-        default="baseline",
-        help="name for converted model"
+        "--name", default="reid_msmt_sbs_R101-ibn.onnx", help="name for converted model"
     )
     parser.add_argument(
-        "--output",
-        default='onnx_model',
-        help='path to save converted onnx model'
+        "--output", default="onnx_model", help="path to save converted onnx model"
     )
     parser.add_argument(
-        '--batch-size',
+        "--batch-size",
         default=1,
         type=int,
-        help="the maximum batch size of onnx runtime"
+        help="the maximum batch size of onnx runtime",
     )
     parser.add_argument(
         "--opts",
@@ -76,7 +72,7 @@ def get_parser():
 def remove_initializer_from_input(model):
     if model.ir_version < 4:
         print(
-            'Model with ir_version below 4 requires to include initilizer in graph input'
+            "Model with ir_version below 4 requires to include initilizer in graph input"
         )
         return
 
@@ -129,29 +125,35 @@ def export_onnx_model(model, inputs):
     # Apply ONNX's Optimization
     logger.info("Beginning ONNX model path optimization")
     all_passes = onnxoptimizer.get_available_passes()
-    passes = ["extract_constant_to_initializer", "eliminate_unused_initializer", "fuse_bn_into_conv"]
+    passes = [
+        "extract_constant_to_initializer",
+        "eliminate_unused_initializer",
+        "fuse_bn_into_conv",
+    ]
     assert all(p in all_passes for p in passes)
     onnx_model = onnxoptimizer.optimize(onnx_model, passes)
     logger.info("Completed ONNX model path optimization")
     return onnx_model
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     args = get_parser().parse_args()
     cfg = setup_cfg(args)
 
     cfg.defrost()
     cfg.MODEL.BACKBONE.PRETRAIN = False
-    if cfg.MODEL.HEADS.POOL_LAYER == 'FastGlobalAvgPool':
-        cfg.MODEL.HEADS.POOL_LAYER = 'GlobalAvgPool'
+    if cfg.MODEL.HEADS.POOL_LAYER == "FastGlobalAvgPool":
+        cfg.MODEL.HEADS.POOL_LAYER = "GlobalAvgPool"
     model = build_model(cfg)
     Checkpointer(model).load(cfg.MODEL.WEIGHTS)
-    if hasattr(model.backbone, 'deploy'):
+    if hasattr(model.backbone, "deploy"):
         model.backbone.deploy(True)
     model.eval()
     logger.info(model)
 
-    inputs = torch.randn(args.batch_size, 3, cfg.INPUT.SIZE_TEST[0], cfg.INPUT.SIZE_TEST[1]).to(model.device)
+    inputs = torch.randn(
+        args.batch_size, 3, cfg.INPUT.SIZE_TEST[0], cfg.INPUT.SIZE_TEST[1]
+    ).to(model.device)
     onnx_model = export_onnx_model(model, inputs)
 
     model_simp, check = simplify(onnx_model)
@@ -162,6 +164,6 @@ if __name__ == '__main__':
 
     PathManager.mkdirs(args.output)
 
-    save_path = os.path.join(args.output, args.name+'.onnx')
+    save_path = os.path.join(args.output, args.name + ".onnx")
     onnx.save_model(model_simp, save_path)
     logger.info("ONNX model file has already saved to {}!".format(save_path))

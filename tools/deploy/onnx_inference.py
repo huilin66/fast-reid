@@ -19,18 +19,19 @@ def get_parser():
 
     parser.add_argument(
         "--model-path",
-        default="onnx_model/baseline.onnx",
+        default=r"E:\repository\isds\cdu_seg_risk6\cdu_mount\reid_model.onnx",
         help="onnx model path"
     )
     parser.add_argument(
         "--input",
         nargs="+",
+        default=r'E:\data\202502_signboard\data_annotation\id_data\select_data\reid_data\query\*.jpg',
         help="A list of space separated input images; "
              "or a single glob pattern such as 'directory/*.jpg'",
     )
     parser.add_argument(
         "--output",
-        default='onnx_output',
+        default=r'E:\data\202502_signboard\data_annotation\id_data\select_data\reid_data\query_feature',
         help='path to save converted caffe model'
     )
     parser.add_argument(
@@ -72,14 +73,24 @@ if __name__ == "__main__":
 
     input_name = ort_sess.get_inputs()[0].name
 
-    if not os.path.exists(args.output): os.makedirs(args.output)
+    # if not os.path.exists(args.output): os.makedirs(args.output)
+    input_dir = r'E:\data\202502_signboard\data_annotation\id_data\select_data\reid_data\366'
+    output_dir = r'E:\data\202502_signboard\data_annotation\id_data\select_data\reid_data\366_feature'
+    if not os.path.exists(output_dir): os.makedirs(output_dir)
+    input_list = [os.path.join(input_dir, f) for f in os.listdir(input_dir)]
+    for path in tqdm.tqdm(input_list):
+        image = preprocess(path, args.height, args.width)
+        feat = ort_sess.run(None, {input_name: image})[0]
+        feat = normalize(feat, axis=1)
+        save_path = os.path.join(output_dir, path.replace('.jpg', '.npy').split('/')[-1])
+        np.save(save_path, feat)
 
-    if args.input:
-        if os.path.isdir(args.input[0]):
-            args.input = glob.glob(os.path.expanduser(args.input[0]))
-            assert args.input, "The input path(s) was not found"
-        for path in tqdm.tqdm(args.input):
-            image = preprocess(path, args.height, args.width)
-            feat = ort_sess.run(None, {input_name: image})[0]
-            feat = normalize(feat, axis=1)
-            np.save(os.path.join(args.output, path.replace('.jpg', '.npy').split('/')[-1]), feat)
+    # if args.input:
+    #     if os.path.isdir(args.input[0]):
+    #         args.input = glob.glob(os.path.expanduser(args.input[0]))
+    #         assert args.input, "The input path(s) was not found"
+    #     for path in tqdm.tqdm(args.input):
+    #         image = preprocess(path, args.height, args.width)
+    #         feat = ort_sess.run(None, {input_name: image})[0]
+    #         feat = normalize(feat, axis=1)
+    #         np.save(os.path.join(args.output, path.replace('.jpg', '.npy').split('/')[-1]), feat)
