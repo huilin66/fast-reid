@@ -96,7 +96,7 @@ def eval_cuhk03(distmat, q_pids, g_pids, q_camids, g_camids, max_rank):
     return all_cmc, mAP
 
 
-def eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank):
+def eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank, topk_precision=1, topk_recall=50):
     """Evaluation with market1501 metric
     Key: for each query identity, its gallery images from the same camera view are discarded.
     """
@@ -113,6 +113,8 @@ def eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank):
     all_INP = []
     num_valid_q = 0.  # number of valid query
 
+    all_precision, all_reall = [], []
+
     for q_idx in range(num_q):
         # get query pid and camid
         q_pid = q_pids[q_idx]
@@ -120,8 +122,10 @@ def eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank):
 
         # remove gallery samples that have the same pid and camid with query
         order = indices[q_idx]
-        remove = (g_pids[order] == q_pid) & (g_camids[order] == q_camid)
-        keep = np.invert(remove)
+        # remove = (g_pids[order] == q_pid) & (g_camids[order] == q_camid)
+        # remove = (g_pids[order] == q_pid)
+        # keep = np.invert(remove)
+        keep = np.ones(len(order), dtype=bool)
 
         # compute cmc curve
         matches = (g_pids[order] == q_pid).astype(np.int32)
@@ -151,12 +155,25 @@ def eval_market1501(distmat, q_pids, g_pids, q_camids, g_camids, max_rank):
         AP = tmp_cmc.sum() / num_rel
         all_AP.append(AP)
 
+
+        tp_precision = np.sum(raw_cmc[:topk_precision])
+        tp_recall= np.sum(raw_cmc[:topk_recall])
+        precision = tp_precision / topk_precision if topk_precision>0 else 0.
+        recall = tp_recall / num_rel if num_rel>0 else 0.
+        # recall = 1.0 if np.any(topk_matches) else 0.
+        all_precision.append(precision)
+        all_reall.append(recall)
+
     assert num_valid_q > 0, 'Error: all query identities do not appear in gallery'
 
     all_cmc = np.asarray(all_cmc).astype(np.float32)
     all_cmc = all_cmc.sum(0) / num_valid_q
 
-    return all_cmc, all_AP, all_INP
+    mean_precision = np.mean(all_precision)
+    mean_recall = np.mean(all_reall)
+    mean_f1 = 2*mean_precision*mean_recall/(mean_precision+mean_recall+1e-12)
+
+    return all_cmc, all_AP, all_INP, mean_precision, mean_recall, mean_f1
 
 
 def evaluate_py(distmat, q_pids, g_pids, q_camids, g_camids, max_rank, use_metric_cuhk03):
@@ -174,7 +191,7 @@ def evaluate_rank(
         g_camids,
         max_rank=50,
         use_metric_cuhk03=False,
-        use_cython=True,
+        use_cython=False,
 ):
     """Evaluates CMC rank.
     Args:
@@ -194,6 +211,20 @@ def evaluate_rank(
             This is highly recommended as the cython code can speed up the cmc computation
             by more than 10x. This requires Cython to be installed.
     """
+    q_unique = np.unique(q_pids)
+    g_unique = np.unique(g_pids)
+    xx = q_unique == g_unique
+    x = np.sum(xx)
+
+    q_pids_ = np.array(q_pids)
+    g_pids_ = np.array(g_pids)
+
+    # 哪些 query 的 pid 没有出现在 gallery
+    missing = set(q_pids_) - set(g_pids_)
+    print("Missing query ids:", missing)
+
+    print(set(q_pids).issubset(set(g_pids)))
+
     if use_cython and IS_CYTHON_AVAI:
         return evaluate_cy(distmat, q_pids, g_pids, q_camids, g_camids, max_rank, use_metric_cuhk03)
     else:

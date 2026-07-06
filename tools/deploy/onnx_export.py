@@ -34,7 +34,7 @@ logger = logging.getLogger("fastreid.onnx_export")
 
 def setup_cfg(args):
     cfg = get_cfg()
-    cfg.merge_from_file(args.config_file)
+    cfg.merge_from_file(args.config)
     cfg.merge_from_list(args.opts)
     cfg.freeze()
     return cfg
@@ -44,18 +44,20 @@ def get_parser():
     parser = argparse.ArgumentParser(description="Convert Pytorch to ONNX model")
 
     parser.add_argument(
-        "--config-file",
+        "--config",
         metavar="FILE",
+        # default=r"/data/huilin/projects/fast-reid/configs/signboard/bagtricks_R50.yml",
+        default=r"/data/huilin/projects/fast-reid/configs/MSMT17/bagtricks_R101-ibn.yml",
         help="path to config file",
     )
     parser.add_argument(
         "--name",
-        default="baseline",
+        default="msmt_sbs_R101-ibn",
         help="name for converted model"
     )
     parser.add_argument(
         "--output",
-        default='onnx_model',
+        default='/data/huilin/projects/fast-reid/outputs/onnx_model',
         help='path to save converted onnx model'
     )
     parser.add_argument(
@@ -67,7 +69,8 @@ def get_parser():
     parser.add_argument(
         "--opts",
         help="Modify config options using the command-line 'KEY VALUE' pairs",
-        default=[],
+        # default=['MODEL.WEIGHTS', '/data/huilin/projects/fast-reid/tools/logs/market1501/bagtricks_R50/model_best.pth'],
+        default=['MODEL.WEIGHTS', '/home/huilin/Downloads/msmt_sbs_R101-ibn.pth'],
         nargs=argparse.REMAINDER,
     )
     return parser

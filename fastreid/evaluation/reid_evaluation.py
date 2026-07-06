@@ -104,7 +104,7 @@ class ReidEvaluator(DatasetEvaluator):
             dist = rerank_dist * (1 - lambda_value) + dist * lambda_value
 
         from .rank import evaluate_rank
-        cmc, all_AP, all_INP = evaluate_rank(dist, query_pids, gallery_pids, query_camids, gallery_camids)
+        cmc, all_AP, all_INP, mean_precision, mean_recall, mean_f1 = evaluate_rank(dist, query_pids, gallery_pids, query_camids, gallery_camids)
 
         mAP = np.mean(all_AP)
         mINP = np.mean(all_INP)
@@ -113,6 +113,9 @@ class ReidEvaluator(DatasetEvaluator):
         self._results['mAP'] = mAP * 100
         self._results['mINP'] = mINP * 100
         self._results["metric"] = (mAP + cmc[0]) / 2 * 100
+        self._results['precision'] = mean_precision * 100
+        self._results['recall'] = mean_recall * 100
+        self._results['f1'] = mean_f1 * 100
 
         if self.cfg.TEST.ROC.ENABLED:
             from .roc import evaluate_roc
